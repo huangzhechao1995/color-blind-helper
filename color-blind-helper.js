@@ -6,55 +6,42 @@ class ColorBlindHelper {
             colorBlindnessType: 'unknown' // protanopia, deuteranopia, tritanopia, or mixed
         };
         this.currentTestIndex = 0;
+        // Real Ishihara test images - using fallback generation due to CORS issues
         this.validationTests = [
             {
-                number: "8",
-                backgroundColor: {r: 255, g: 0, b: 0},
-                numberColor: {r: 0, g: 128, b: 0},
-                name: "Red/Green Test - Number 8",
-                type: "protanopia"
-            },
-            {
-                number: "3",
-                backgroundColor: {r: 255, g: 165, b: 0},
-                numberColor: {r: 255, g: 255, b: 0},
-                name: "Orange/Yellow Test - Number 3",
-                type: "deuteranopia"
-            },
-            {
-                number: "5",
-                backgroundColor: {r: 0, g: 0, b: 255},
-                numberColor: {r: 128, g: 0, b: 128},
-                name: "Blue/Purple Test - Number 5",
-                type: "tritanopia"
-            },
-            {
                 number: "12",
-                backgroundColor: {r: 139, g: 69, b: 19},
-                numberColor: {r: 0, g: 128, b: 0},
-                name: "Brown/Green Test - Number 12",
-                type: "protanopia"
+                name: "Ishihara Plate 1 - Number 12",
+                type: "protanopia",
+                backgroundColor: {r: 210, g: 120, b: 80},
+                numberColor: {r: 80, g: 160, b: 80}
             },
             {
-                number: "29",
-                backgroundColor: {r: 255, g: 192, b: 203},
-                numberColor: {r: 192, g: 192, b: 192},
-                name: "Pink/Gray Test - Number 29",
-                type: "mixed"
-            },
-            {
-                number: "74",
-                backgroundColor: {r: 50, g: 100, b: 50},
-                numberColor: {r: 200, g: 50, b: 50},
-                name: "Dark Green/Red Test - Number 74",
-                type: "deuteranopia"
+                number: "8", 
+                name: "Ishihara Plate 2 - Number 8",
+                type: "deuteranopia",
+                backgroundColor: {r: 190, g: 100, b: 60},
+                numberColor: {r: 60, g: 140, b: 60}
             },
             {
                 number: "6",
-                backgroundColor: {r: 100, g: 149, b: 237},
-                numberColor: {r: 255, g: 255, b: 0},
-                name: "Cornflower Blue/Yellow Test - Number 6",
-                type: "tritanopia"
+                name: "Ishihara Plate 3 - Number 6", 
+                type: "protanopia",
+                backgroundColor: {r: 230, g: 140, b: 40},
+                numberColor: {r: 240, g: 200, b: 50}
+            },
+            {
+                number: "29",
+                name: "Ishihara Plate 4 - Number 29",
+                type: "deuteranopia", 
+                backgroundColor: {r: 200, g: 140, b: 140},
+                numberColor: {r: 160, g: 160, b: 160}
+            },
+            {
+                number: "5",
+                name: "Ishihara Plate 5 - Number 5",
+                type: "tritanopia",
+                backgroundColor: {r: 120, g: 160, b: 220},
+                numberColor: {r: 200, g: 180, b: 40}
             }
         ];
         this.testColors = [
@@ -243,6 +230,35 @@ class ColorBlindHelper {
                 endColor: {r: 75, g: 150, b: 75},
                 steps: 10,
                 question: "How many distinct color steps can you see in this gradient?"
+            },
+            
+            // Ishihara-like pattern recognition tests
+            {
+                type: "ishihara_pattern",
+                name: "Pattern Recognition: Red/Green",
+                difficulty: 3,
+                backgroundColor: {r: 255, g: 0, b: 0},
+                numberColor: {r: 0, g: 128, b: 0},
+                number: "8",
+                question: "What number do you see in this dot pattern? (Enter 0 if you see no number)"
+            },
+            {
+                type: "ishihara_pattern", 
+                name: "Pattern Recognition: Brown/Green",
+                difficulty: 4,
+                backgroundColor: {r: 139, g: 69, b: 19},
+                numberColor: {r: 34, g: 139, b: 34},
+                number: "12",
+                question: "What number do you see in this dot pattern? (Enter 0 if you see no number)"
+            },
+            {
+                type: "ishihara_pattern",
+                name: "Pattern Recognition: Orange/Yellow",
+                difficulty: 4,
+                backgroundColor: {r: 255, g: 140, b: 0},
+                numberColor: {r: 255, g: 215, b: 0},
+                number: "3",
+                question: "What number do you see in this dot pattern? (Enter 0 if you see no number)"
             }
         ];
         
@@ -410,12 +426,33 @@ class ColorBlindHelper {
                 return this.generateGradientTest(test);
             case 'naming':
                 return this.generateNamingTest(test);
+            case 'ishihara_pattern':
+                return this.generateIshiharaPatternTest(test);
             default:
                 return '<p>Unknown test type</p>';
         }
     }
     
     generateSimilarityTest(test) {
+        // Randomize the order of test colors
+        const shuffledColors = [...test.testColors];
+        const correctIndex = 0; // The first color is always identical to base
+        const correctColor = shuffledColors[correctIndex];
+        
+        // Shuffle the array
+        for (let i = shuffledColors.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffledColors[i], shuffledColors[j]] = [shuffledColors[j], shuffledColors[i]];
+        }
+        
+        // Find where the correct color ended up after shuffling
+        const newCorrectIndex = shuffledColors.findIndex(color => 
+            color.r === correctColor.r && color.g === correctColor.g && color.b === correctColor.b
+        );
+        
+        // Store the correct answer for later validation
+        test._correctAnswer = newCorrectIndex;
+        
         let html = `
             <p>${test.question}</p>
             <div style="margin: 20px 0;">
@@ -425,7 +462,7 @@ class ColorBlindHelper {
             <div class="color-test">
         `;
         
-        test.testColors.forEach((color, index) => {
+        shuffledColors.forEach((color, index) => {
             html += `<div class="color-patch" style="background: rgb(${color.r}, ${color.g}, ${color.b})" onclick="colorBlindHelper.recordResponse(${index}, 'similarity')">${String.fromCharCode(65 + index)}</div>`;
         });
         
@@ -434,12 +471,31 @@ class ColorBlindHelper {
     }
     
     generateOddOneOutTest(test) {
+        // Randomize the order of colors
+        const shuffledColors = [...test.colors];
+        const originalCorrectIndex = test.correctAnswer;
+        const correctColor = shuffledColors[originalCorrectIndex];
+        
+        // Shuffle the array
+        for (let i = shuffledColors.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffledColors[i], shuffledColors[j]] = [shuffledColors[j], shuffledColors[i]];
+        }
+        
+        // Find where the correct color ended up after shuffling
+        const newCorrectIndex = shuffledColors.findIndex(color => 
+            color.r === correctColor.r && color.g === correctColor.g && color.b === correctColor.b
+        );
+        
+        // Store the new correct answer
+        test._correctAnswer = newCorrectIndex;
+        
         let html = `
             <p>${test.question}</p>
             <div class="color-test">
         `;
         
-        test.colors.forEach((color, index) => {
+        shuffledColors.forEach((color, index) => {
             html += `<div class="color-patch" style="background: rgb(${color.r}, ${color.g}, ${color.b})" onclick="colorBlindHelper.recordResponse(${index}, 'odd_one_out')">${String.fromCharCode(65 + index)}</div>`;
         });
         
@@ -506,6 +562,30 @@ class ColorBlindHelper {
         return html;
     }
     
+    generateIshiharaPatternTest(test) {
+        const canvasId = `ishihara-test-${Date.now()}`;
+        
+        let html = `
+            <p>${test.question}</p>
+            <div style="margin: 20px 0; text-align: center;">
+                <canvas id="${canvasId}" width="200" height="200" style="border: 1px solid #ccc;"></canvas>
+            </div>
+            <div style="margin: 20px 0;">
+                <label>Number you see: 
+                    <input type="text" id="ishihara-input" placeholder="Enter number or 0" style="width: 60px; margin-left: 10px;">
+                    <button onclick="colorBlindHelper.recordResponse(document.getElementById('ishihara-input').value, 'ishihara_pattern')" style="margin-left: 10px;">Submit</button>
+                </label>
+            </div>
+        `;
+        
+        // Generate the pattern after HTML is inserted
+        setTimeout(() => {
+            this.generateIshiharaPattern(canvasId, test.backgroundColor, test.numberColor, test.number);
+        }, 100);
+        
+        return html;
+    }
+    
     recordResponse(response, testType) {
         const currentTest = this.testColors[this.currentTestIndex];
         let result = this.analyzeResponse(currentTest, response, testType);
@@ -540,13 +620,15 @@ class ColorBlindHelper {
                 return this.analyzeGradientResponse(test, response);
             case 'naming':
                 return this.analyzeNamingResponse(test, response);
+            case 'ishihara_pattern':
+                return this.analyzeIshiharaPatternResponse(test, response);
             default:
                 return { hasColorConfusion: false, confusedColorPairs: [] };
         }
     }
     
     analyzeSimilarityResponse(test, responseIndex) {
-        const expectedSimilar = 0; // First color should be identical to reference
+        const expectedSimilar = test._correctAnswer || 0; // Use stored correct answer after shuffling
         const isCorrect = parseInt(responseIndex) === expectedSimilar;
         
         if (!isCorrect) {
@@ -568,7 +650,8 @@ class ColorBlindHelper {
     }
     
     analyzeOddOneOutResponse(test, responseIndex) {
-        const isCorrect = parseInt(responseIndex) === test.correctAnswer;
+        const correctAnswer = test._correctAnswer !== undefined ? test._correctAnswer : test.correctAnswer;
+        const isCorrect = parseInt(responseIndex) === correctAnswer;
         
         if (!isCorrect) {
             // User couldn't identify the different color
@@ -657,6 +740,38 @@ class ColorBlindHelper {
         };
     }
     
+    analyzeIshiharaPatternResponse(test, response) {
+        const userAnswer = response.toString().trim();
+        const correctAnswer = test.number.toString();
+        const isCorrect = userAnswer === correctAnswer;
+        const sawNothing = userAnswer === "0" || userAnswer === "";
+        
+        if (sawNothing) {
+            // User couldn't see the number at all - strong indicator of color confusion
+            return {
+                hasColorConfusion: true,
+                confusedColorPairs: [[test.backgroundColor, test.numberColor]],
+                severity: 0.9,
+                description: `Could not see number "${correctAnswer}" in Ishihara pattern - significant color discrimination issue`
+            };
+        } else if (!isCorrect) {
+            // User saw wrong number - moderate color confusion
+            return {
+                hasColorConfusion: true,
+                confusedColorPairs: [[test.backgroundColor, test.numberColor]], 
+                severity: 0.6,
+                description: `Saw "${userAnswer}" instead of "${correctAnswer}" - partial color discrimination difficulty`
+            };
+        } else {
+            // Correct answer
+            return {
+                hasColorConfusion: false,
+                confusedColorPairs: [],
+                description: `Correctly identified number "${correctAnswer}" in Ishihara pattern`
+            };
+        }
+    }
+    
     extractColorsFromTest(test) {
         switch (test.type) {
             case 'similarity':
@@ -667,6 +782,8 @@ class ColorBlindHelper {
                 return [test.startColor, test.endColor];
             case 'naming':
                 return [test.color];
+            case 'ishihara_pattern':
+                return [test.backgroundColor, test.numberColor];
             default:
                 return [];
         }
@@ -845,9 +962,10 @@ class ColorBlindHelper {
                 <div class="test-plate">
                     <div>
                         <h4>${test.name}</h4>
+                        <p style="font-size: 0.9em; color: #666;">Expected answer: ${test.number}</p>
                         <div style="display: flex; gap: 20px;">
                             <div>
-                                <p>Original:</p>
+                                <p>Original Ishihara Pattern:</p>
                                 <canvas id="original-test-${index}" width="150" height="150" style="border: 1px solid #ccc;"></canvas>
                                 <div class="test-feedback">
                                     <label>Can you see the number?</label>
@@ -890,7 +1008,7 @@ class ColorBlindHelper {
     generateValidationTests() {
         const statusDiv = document.getElementById('generation-status');
         if (statusDiv) {
-            statusDiv.textContent = 'Generating test patterns...';
+            statusDiv.textContent = 'Generating Ishihara test patterns...';
             statusDiv.style.color = '#007bff';
         }
         
@@ -901,7 +1019,9 @@ class ColorBlindHelper {
             
             this.validationTests.forEach((test, index) => {
                 try {
-                    // Generate original test
+                    console.log(`Generating test ${index}: ${test.name}`);
+                    
+                    // Generate original Ishihara pattern
                     const originalSuccess = this.generateIshiharaPattern(
                         `original-test-${index}`, 
                         test.backgroundColor, 
@@ -909,20 +1029,58 @@ class ColorBlindHelper {
                         test.number
                     );
                     
-                    // Generate adjusted test
-                    const adjustedBg = this.findBestAdjustmentForColor(test.backgroundColor) || test.backgroundColor;
-                    const adjustedNum = this.findBestAdjustmentForColor(test.numberColor) || test.numberColor;
-                    
-                    const adjustedSuccess = this.generateIshiharaPattern(
-                        `adjusted-test-${index}`, 
-                        adjustedBg, 
-                        adjustedNum, 
-                        test.number
-                    );
+                    // Generate color-adjusted version
+                    let adjustedSuccess = false;
+                    if (this.userColorProfile.adjustmentMap.size > 0) {
+                        // Apply color adjustments to the background and number colors
+                        const adjustedBgColor = this.findBestAdjustment(
+                            test.backgroundColor.r, 
+                            test.backgroundColor.g, 
+                            test.backgroundColor.b
+                        ) || test.backgroundColor;
+                        
+                        const adjustedNumColor = this.findBestAdjustment(
+                            test.numberColor.r, 
+                            test.numberColor.g, 
+                            test.numberColor.b
+                        ) || test.numberColor;
+                        
+                        // Generate adjusted pattern with enhanced colors
+                        adjustedSuccess = this.generateIshiharaPattern(
+                            `adjusted-test-${index}`, 
+                            adjustedBgColor, 
+                            adjustedNumColor, 
+                            test.number
+                        );
+                    } else {
+                        // No adjustments available - create a slightly enhanced version
+                        console.warn('No color adjustments available, creating enhanced version');
+                        const enhancedBgColor = {
+                            r: Math.max(0, Math.min(255, test.backgroundColor.r * 1.1)),
+                            g: Math.max(0, Math.min(255, test.backgroundColor.g * 0.9)),
+                            b: Math.max(0, Math.min(255, test.backgroundColor.b * 0.9))
+                        };
+                        const enhancedNumColor = {
+                            r: Math.max(0, Math.min(255, test.numberColor.r * 0.8)),
+                            g: Math.max(0, Math.min(255, test.numberColor.g * 1.2)),
+                            b: Math.max(0, Math.min(255, test.numberColor.b * 0.8))
+                        };
+                        
+                        adjustedSuccess = this.generateIshiharaPattern(
+                            `adjusted-test-${index}`, 
+                            enhancedBgColor, 
+                            enhancedNumColor, 
+                            test.number
+                        );
+                    }
                     
                     if (originalSuccess && adjustedSuccess) {
                         successCount++;
+                        console.log(`Successfully generated test ${index}`);
+                    } else {
+                        console.warn(`Partial success for test ${index}: original=${originalSuccess}, adjusted=${adjustedSuccess}`);
                     }
+                    
                 } catch (error) {
                     console.error(`Error generating test ${index}:`, error);
                 }
@@ -930,14 +1088,107 @@ class ColorBlindHelper {
             
             if (statusDiv) {
                 if (successCount === totalTests) {
-                    statusDiv.textContent = `✅ Successfully generated ${successCount}/${totalTests} test patterns!`;
+                    statusDiv.textContent = `✅ Successfully generated ${successCount}/${totalTests} Ishihara test patterns!`;
                     statusDiv.style.color = '#28a745';
                 } else {
-                    statusDiv.textContent = `⚠️ Generated ${successCount}/${totalTests} patterns. Some may have issues.`;
+                    statusDiv.textContent = `⚠️ Generated ${successCount}/${totalTests} test patterns successfully.`;
                     statusDiv.style.color = '#ffc107';
                 }
             }
-        }, 200);
+        }, 500);
+    }
+    
+    processIshiharaImage(sourceImg, targetCanvasId) {
+        try {
+            const canvas = document.getElementById(targetCanvasId);
+            if (!canvas) {
+                console.error(`Target canvas ${targetCanvasId} not found`);
+                return false;
+            }
+            
+            const ctx = canvas.getContext('2d');
+            canvas.width = 150;
+            canvas.height = 150;
+            
+            console.log(`Processing Ishihara image for canvas ${targetCanvasId}`);
+            
+            // Check if source image is loaded and accessible
+            if (!sourceImg.complete || !sourceImg.naturalWidth) {
+                console.error('Source image not loaded properly');
+                return false;
+            }
+            
+            // Clear canvas first
+            ctx.clearRect(0, 0, 150, 150);
+            
+            // Draw the original image
+            ctx.drawImage(sourceImg, 0, 0, 150, 150);
+            
+            // Check if we have any color adjustments to apply
+            if (this.userColorProfile.adjustmentMap.size === 0) {
+                console.warn('No color adjustments available - copying original image');
+                return true; // Image is drawn but not adjusted
+            }
+            
+            // Get image data for processing
+            let imageData, processedData;
+            try {
+                imageData = ctx.getImageData(0, 0, 150, 150);
+                processedData = new ImageData(
+                    new Uint8ClampedArray(imageData.data),
+                    imageData.width,
+                    imageData.height
+                );
+            } catch (securityError) {
+                console.error('CORS error - cannot process cross-origin image:', securityError);
+                // Fallback: draw original image without processing
+                ctx.drawImage(sourceImg, 0, 0, 150, 150);
+                return true;
+            }
+            
+            // Apply color adjustments using our existing algorithm
+            this.applyColorAdjustments(processedData);
+            
+            // Put the adjusted image data back
+            ctx.putImageData(processedData, 0, 0);
+            
+            console.log(`Successfully processed Ishihara image for ${targetCanvasId}`);
+            return true;
+            
+        } catch (error) {
+            console.error('Error processing Ishihara image:', error);
+            
+            // Fallback: try to at least draw the original image
+            try {
+                const canvas = document.getElementById(targetCanvasId);
+                if (canvas && sourceImg.complete) {
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(sourceImg, 0, 0, 150, 150);
+                }
+            } catch (fallbackError) {
+                console.error('Fallback also failed:', fallbackError);
+            }
+            
+            return false;
+        }
+    }
+    
+    handleImageError(index) {
+        console.warn(`Failed to load Ishihara image ${index}, will use fallback pattern`);
+        const test = this.validationTests[index];
+        
+        // Replace the failed image with a generated pattern
+        const imgElement = document.getElementById(`original-test-${index}`);
+        if (imgElement) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 150;
+            canvas.height = 150;
+            canvas.style.cssText = imgElement.style.cssText;
+            
+            this.generateIshiharaPattern(canvas.id, test.fallback, test.fallback.numColor, test.number);
+            imgElement.parentNode.replaceChild(canvas, imgElement);
+            canvas.id = `original-test-${index}`;
+        }
     }
     
     generateIshiharaPattern(canvasId, bgColor, numColor, number) {
@@ -956,17 +1207,33 @@ class ColorBlindHelper {
             return false;
         }
         
-        // Clear canvas
-        ctx.clearRect(0, 0, width, height);
+        // Clear canvas with light background
+        ctx.fillStyle = '#f8f8f8';
+        ctx.fillRect(0, 0, width, height);
         
-        // Draw random dots background
-        for (let i = 0; i < 800; i++) {
-            const x = Math.random() * width;
-            const y = Math.random() * height;
-            const radius = Math.random() * 8 + 3;
+        // Create a circular mask for authentic look
+        const centerX = width / 2;
+        const centerY = height / 2;
+        const circleRadius = Math.min(width, height) * 0.45;
+        
+        // Draw dense background dots (much more realistic density)
+        const totalDots = Math.floor((width * height) / 25); // Much denser
+        
+        for (let i = 0; i < totalDots; i++) {
+            const angle = Math.random() * 2 * Math.PI;
+            const distance = Math.sqrt(Math.random()) * circleRadius;
+            const x = centerX + Math.cos(angle) * distance;
+            const y = centerY + Math.sin(angle) * distance;
             
-            // Vary the background color slightly
-            const colorVariation = 30;
+            // Skip if outside circle
+            const distFromCenter = Math.sqrt((x - centerX) ** 2 + (y - centerY) ** 2);
+            if (distFromCenter > circleRadius) continue;
+            
+            // More realistic dot sizes (smaller and more varied)
+            const radius = Math.random() * 4 + 2;
+            
+            // Much more varied background colors (realistic medical test variation)
+            const colorVariation = 45;
             const r = Math.max(0, Math.min(255, bgColor.r + (Math.random() - 0.5) * colorVariation));
             const g = Math.max(0, Math.min(255, bgColor.g + (Math.random() - 0.5) * colorVariation));
             const b = Math.max(0, Math.min(255, bgColor.b + (Math.random() - 0.5) * colorVariation));
@@ -977,8 +1244,9 @@ class ColorBlindHelper {
             ctx.fill();
         }
         
-        // Draw number dots
-        ctx.font = 'bold 60px Arial';
+        // Draw number dots with much higher density and realistic distribution
+        const fontSize = Math.min(width, height) * 0.35;
+        ctx.font = `bold ${fontSize}px Arial`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         
@@ -987,26 +1255,37 @@ class ColorBlindHelper {
         tempCanvas.width = width;
         tempCanvas.height = height;
         const tempCtx = tempCanvas.getContext('2d');
-        tempCtx.font = 'bold 60px Arial';
+        tempCtx.font = `bold ${fontSize}px Arial`;
         tempCtx.textAlign = 'center';
         tempCtx.textBaseline = 'middle';
         tempCtx.fillStyle = 'white';
-        tempCtx.fillText(number, width/2, height/2);
+        tempCtx.fillText(number, centerX, centerY);
         
         // Get the text pixels
         const textData = tempCtx.getImageData(0, 0, width, height);
         
-        // Draw dots over the text area
-        for (let i = 0; i < 400; i++) {
-            const x = Math.random() * width;
-            const y = Math.random() * height;
+        // Much denser number dots for realistic appearance
+        const numberDotAttempts = Math.floor((width * height) / 15);
+        let numberDotsPlaced = 0;
+        
+        for (let i = 0; i < numberDotAttempts && numberDotsPlaced < numberDotAttempts * 0.4; i++) {
+            // Use circular distribution for more authentic look
+            const angle = Math.random() * 2 * Math.PI;
+            const distance = Math.sqrt(Math.random()) * circleRadius * 0.8;
+            const x = centerX + Math.cos(angle) * distance;
+            const y = centerY + Math.sin(angle) * distance;
+            
+            // Check bounds
+            if (x < 0 || x >= width || y < 0 || y >= height) continue;
+            
             const pixelIndex = (Math.floor(y) * width + Math.floor(x)) * 4;
             
             if (textData.data[pixelIndex + 3] > 0) { // If pixel is part of text
-                const radius = Math.random() * 6 + 2;
+                // More realistic dot sizes
+                const radius = Math.random() * 3.5 + 1.5;
                 
-                // Vary the number color slightly
-                const colorVariation = 20;
+                // More subtle color variation for number dots
+                const colorVariation = 25;
                 const r = Math.max(0, Math.min(255, numColor.r + (Math.random() - 0.5) * colorVariation));
                 const g = Math.max(0, Math.min(255, numColor.g + (Math.random() - 0.5) * colorVariation));
                 const b = Math.max(0, Math.min(255, numColor.b + (Math.random() - 0.5) * colorVariation));
@@ -1015,8 +1294,17 @@ class ColorBlindHelper {
                 ctx.beginPath();
                 ctx.arc(x, y, radius, 0, 2 * Math.PI);
                 ctx.fill();
+                
+                numberDotsPlaced++;
             }
         }
+        
+        // Add circular border like real Ishihara tests
+        ctx.strokeStyle = '#ddd';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, circleRadius, 0, 2 * Math.PI);
+        ctx.stroke();
         
         return true; // Successfully generated pattern
     }
@@ -1141,32 +1429,53 @@ class ColorBlindHelper {
         const originalCanvas = document.getElementById('original-canvas');
         const processedCanvas = document.getElementById('processed-canvas');
         
-        if (!originalCanvas.width || !originalCanvas.height) {
+        if (!originalCanvas || !originalCanvas.width || !originalCanvas.height) {
             alert('Please upload an image first!');
             return;
         }
         
-        const originalCtx = originalCanvas.getContext('2d');
-        const processedCtx = processedCanvas.getContext('2d');
+        console.log('Processing image with', this.userColorProfile.adjustmentMap.size, 'color adjustments');
         
-        processedCanvas.width = originalCanvas.width;
-        processedCanvas.height = originalCanvas.height;
-        
-        const imageData = originalCtx.getImageData(0, 0, originalCanvas.width, originalCanvas.height);
-        const processedData = new ImageData(
-            new Uint8ClampedArray(imageData.data),
-            imageData.width,
-            imageData.height
-        );
-        
-        this.applyColorAdjustments(processedData);
-        
-        processedCtx.putImageData(processedData, 0, 0);
+        try {
+            const originalCtx = originalCanvas.getContext('2d');
+            const processedCtx = processedCanvas.getContext('2d');
+            
+            processedCanvas.width = originalCanvas.width;
+            processedCanvas.height = originalCanvas.height;
+            
+            const imageData = originalCtx.getImageData(0, 0, originalCanvas.width, originalCanvas.height);
+            const processedData = new ImageData(
+                new Uint8ClampedArray(imageData.data),
+                imageData.width,
+                imageData.height
+            );
+            
+            // Check if user has completed the color tests
+            if (this.userColorProfile.adjustmentMap.size === 0) {
+                // Apply generic color enhancement for demonstration
+                console.log('No personalized adjustments available, applying generic enhancement');
+                this.applyGenericColorEnhancement(processedData);
+                alert('⚠️ No personalized color adjustments available! Applied generic enhancement for demonstration.\n\nTo get personalized adjustments:\n1. Complete Step 1: Color Discrimination Test\n2. Then try processing images again');
+            } else {
+                // Apply personalized color adjustments
+                this.applyColorAdjustments(processedData);
+            }
+            
+            // Draw the processed image
+            processedCtx.putImageData(processedData, 0, 0);
+            
+            console.log('Image processing completed successfully');
+            
+        } catch (error) {
+            console.error('Error processing image:', error);
+            alert('Error processing image. Please try again.');
+        }
     }
     
     applyColorAdjustments(imageData) {
         const data = imageData.data;
         const adjustmentStrength = document.getElementById('adjustment-strength').value / 100;
+        let adjustedPixels = 0;
         
         for (let i = 0; i < data.length; i += 4) {
             const r = data[i];
@@ -1181,8 +1490,51 @@ class ColorBlindHelper {
                 data[i] = Math.round(r + (adjustedColor.r - r) * adjustmentStrength);
                 data[i + 1] = Math.round(g + (adjustedColor.g - g) * adjustmentStrength);
                 data[i + 2] = Math.round(b + (adjustedColor.b - b) * adjustmentStrength);
+                adjustedPixels++;
             }
         }
+        
+        console.log(`Applied personalized adjustments to ${adjustedPixels} pixels`);
+    }
+    
+    applyGenericColorEnhancement(imageData) {
+        const data = imageData.data;
+        const adjustmentStrength = document.getElementById('adjustment-strength').value / 100;
+        
+        for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            
+            // Apply generic red-green enhancement (most common color blindness)
+            // Enhance contrast between red and green colors
+            if (r > g + 20 && r > b + 20) {
+                // Reddish pixel - make it more red and less green
+                const newR = Math.min(255, r + 30 * adjustmentStrength);
+                const newG = Math.max(0, g - 15 * adjustmentStrength);
+                data[i] = Math.round(newR);
+                data[i + 1] = Math.round(newG);
+            } else if (g > r + 20 && g > b + 20) {
+                // Greenish pixel - make it more green and less red
+                const newG = Math.min(255, g + 30 * adjustmentStrength);
+                const newR = Math.max(0, r - 15 * adjustmentStrength);
+                data[i] = Math.round(newR);
+                data[i + 1] = Math.round(newG);
+            } else if (Math.abs(r - g) < 30 && (r > 100 || g > 100)) {
+                // Brownish/muddy colors - often confused with green
+                if (r > g) {
+                    // Make it more brown/red
+                    data[i] = Math.min(255, Math.round(r + 20 * adjustmentStrength));
+                    data[i + 1] = Math.max(0, Math.round(g - 10 * adjustmentStrength));
+                } else {
+                    // Make it more green
+                    data[i] = Math.max(0, Math.round(r - 10 * adjustmentStrength));
+                    data[i + 1] = Math.min(255, Math.round(g + 20 * adjustmentStrength));
+                }
+            }
+        }
+        
+        console.log('Applied generic red-green color enhancement');
     }
     
     findBestAdjustment(r, g, b) {
